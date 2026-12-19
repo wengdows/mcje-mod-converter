@@ -1,0 +1,373 @@
+========================================================================
+　　　　　　　MCJE 模组转版本工具　使用说明书
+　　　　　　　　　　Windows 版 + Android 版　v1.0
+========================================================================
+
+一、这个工具做什么
+------------------------------------------------------------------------
+MCJE 模组转版本工具用于把本地旧版本的 Minecraft Java 版模组（.jar），
+批量替换成「适配目标 MC 版本 + 目标加载器」的官方发布文件。
+
+重要概念（请务必先读）：
+  * 本工具的“转版本”= 解析本地 jar 元数据 → 在更新源查询适配版本 →
+    下载适配目标版本/加载器的 jar，而不是修改 jar 里的字节码或反编译。
+  * 因此，能否转成功取决于更新源是否已经发布了适配目标版本的构建。
+    若作者尚未更新，工具会明确提示“模组未更新”，不会伪造文件。
+  * 支持加载器：Fabric、Forge、NeoForge、Quilt。
+    - Quilt 官方兼容 Fabric 模组，因此目标选 Quilt 时会接受 quilt / fabric
+      两种标签的文件（优先 quilt 专用构建）。
+    - Forge 与 NeoForge 是两个不同项目，工具严格区分，不会互相顶替。
+  * 使用真实公开接口，不编造下载链接：
+    - Modrinth API v2（默认启用，无需 Key）
+    - Fabric Meta API（版本列表兜底、Fabric 可用性校验）
+    - CurseForge 官方 API（配置 CURSEFORGE_API_KEY 时启用）
+    - CurseForge 免 Key 公共兼容通道：MCIMirror 优先、api.curse.tools 兜底
+      （查询与文件下载均优先使用 MCIMirror；文件路径和文件名来自接口返回）
+
+二、交付物清单
+------------------------------------------------------------------------
+1. Windows 端可执行程序
+   dist/MCJE-ModConverter-Windows-x64.exe
+2. Android 端安装包（最低 Android 8.0 / API 26）
+   dist/MCJE-ModConverter-Android.apk
+3. Windows 端完整源码
+   windows/（Rust + eframe/egui）
+4. Android 端完整源码
+   android/（Java + 单 Activity + RecyclerView + OkHttp + SAF）
+5. 本使用说明书（TXT）
+6. 应用图标资源
+   icons/app-icon.png / app-icon-512.png / app-icon.svg（设计源）
+   windows/assets/icon.ico、icon.png、icon_256.rgba（内置窗口图标）
+   android/app/src/main/res/mipmap-*/（各密度 PNG 与自适应图标前景）
+
+三、Windows 端快速上手
+------------------------------------------------------------------------
+1. 双击 MCJE-ModConverter-Windows-x64.exe 启动（单窗口，无多余弹窗）。
+2. 把 .jar 拖到窗口任意位置，或单击虚线框选择文件（支持多选）。
+   列表显示“已添加的MOD (N)”，每项右侧“×”可移除导错的模组。
+3. 在“目标MC版本”中选择版本（列表来自 Modrinth 实时获取，只列正式版），
+   程序会自动探测该版本可用的加载器，再在“目标加载器”中选择。
+4. 点击“开始检测”，进入检测进度页；检测完成后查看通过/失败列表与原因。
+5. 点击“开始转版本”，下载适配文件到隐藏临时目录。
+6. 在完成页选择：
+   - “导出N个MOD”：选择目标文件夹，把临时目录里的 MOD 复制过去；
+   - “导出为ZIP”：压缩并选择保存位置；
+   - “返回”：回到主窗口并删除隐藏临时目录。
+7. 快捷键（仅 Windows 端，界面括号内字母即对应按键）：
+   Z 取消检测 / C 取消下载 / I 取消压缩 / D 错误页返回 / E 错误页重试
+   A 开始转版本 / B 返回主窗口 / F 导出MOD / G 导出ZIP / H 返回主窗口
+   J 保存ZIP / K 返回完成页 / Esc 等同当前页的取消或返回
+
+四、Android 端快速上手
+------------------------------------------------------------------------
+1. 安装 APK（允许“安装未知来源应用”）。
+2. 打开应用，点击虚线框区域 → 系统文件选择器 → 多选 .jar。
+   若手机自带文件选择器只允许单选，点下方“或导入整个 mods 文件夹（批量）”，
+   选中 mods 文件夹后会递归导入其中的全部 .jar（最多 3 层子目录）。
+   也可在文件管理器/浏览器中用“分享”或“打开方式”选择本应用导入 .jar。
+3. 选择目标 MC 版本与加载器（同样动态获取）。
+4. “开始检测” → 结果页 → “开始转版本”。
+5. 完成页：
+   - “导出MOD”：系统目录选择器选定文件夹后逐个写入；
+   - “导出为ZIP”：压缩完成后由系统“保存到”选择位置；
+   - 界面按钮均为清晰中文，不含键盘字母依赖。
+6. 安卓返回键行为：
+   - 检测/下载/压缩中：等同取消并回到上一个页面；
+   - 错误页：等同“返回”；
+   - 结果页/完成页：回到主窗口（并清理临时目录）；
+   - ZIP完成页：回到完成页。
+7. 存储说明：读写一律通过 SAF（Storage Access Framework）经用户授权完成，
+   不申请 MANAGE_EXTERNAL_STORAGE；仅声明 INTERNET 网络权限。
+   导入的 jar 会先复制到应用私有 cacheDir/imports 下再解析。
+
+五、8 个页面与流转（两端一致）
+------------------------------------------------------------------------
+① 主窗口
+   - 拖放/浏览区、目标MC版本、目标加载器、已添加MOD列表、“开始检测”。
+   - 流转：开始检测 → ②
+
+② 检测进度页
+   - 加载动画、“正在检测...”、“已完成 X/N 个MOD”、进度条、“取消”。
+   - 多线程检测（Windows 6 并发 / Android 6 并发），可取消。
+   - 取消 → ①；网络异常 → 2.5（来源=检测）；完成 → ③
+
+2.5 错误提示页（复用页，记录来源）
+   - 警告图标 + “错误！网络问题/网络异常” + 来源标记 + 具体信息。
+   - 来自②：返回 → ①，重试 → ②重新检测
+   - 来自④：返回 → ③，重试 → ④只重试未完成的下载
+   - 说明：为避免误伤，若检测中只有个别模组因网络临时失败，会把它列入
+     ③的失败列表并标注“网络临时错误”；仅当全部模组都因网络失败时，
+     才进入 2.5。下载阶段只要出现失败即进入 2.5，确保可以安全重试。
+
+③ 检测结果页
+   - “已完成检测”、可转版本列表（显示目标版本号与来源）、
+     失败列表（逐条给出原因）、“开始转版本”、“返回”。
+   - 失败原因分类：模组未更新 / 未检测到下载途径 / 无适配加载器版本 /
+     网络临时错误 / 元数据解析失败。
+
+④ 转换/下载进度页
+   - 旋转动画、“正在转换中”、“已完成 X/N 个mod”、两个进度条
+     （文件完成度 + 字节下载量）、“取消”。
+   - 多线程下载（Windows 4 并发 / Android 4 并发），可取消。
+   - 取消 → ③；网络异常 → 2.5（来源=下载）；全部成功 → ⑤
+
+⑤ 完成页
+   - “成功！已将 N 个mod转为 Fabric-26.4 版本”（N 与版本按实际显示）。
+   - “导出N个MOD”（系统目录选择器）、“导出为ZIP”、“返回主界面”。
+   - 同名策略可选：自动重命名（默认）/ 跳过 / 覆盖。
+   - 导出完成后出现“返回主界面”“返回上一层”：
+     返回主界面会删除临时目录；返回上一层回到 ③ 并保留临时目录。
+
+⑥ ZIP 压缩进度页
+   - “正在压缩至ZIP XX%”、进度条、“取消”。
+   - 取消只删除半成品 .zip，不破坏临时目录里的 MOD → 回到 ⑤。
+
+⑦ ZIP 压缩完成页
+   - “压缩完成”、ZIP 大小、内含数量。
+   - “导出N个MOD.zip”调用系统保存选择器；“返回”回到 ⑤。
+   - 保存完成后同样提供“返回主界面”“返回上一层”。
+
+六、核心业务规则
+------------------------------------------------------------------------
+1. 元数据解析（windows/src/jar_meta.rs、android/.../JarMetaParser.java）
+   - fabric.mod.json：id / name / version / authors / depends.minecraft
+   - quilt.mod.json：quilt_loader.id / version / metadata
+   - META-INF/mods.toml：[[mods]] 的 modId、displayName、version、
+     description；dependencies 中 modId="minecraft" 的 versionRange
+   - META-INF/neoforge.mods.toml：同上，加载器判为 NeoForge
+   - mcmod.info：旧版 Forge（1.12 及更早）兜底
+   - 同时存在多种元数据时合并加载器标签，名称/版本取第一个非空值。
+   - 无任何元数据的 jar 会标记“未在 jar 内找到模组元数据”。
+
+2. 检测判定（Provider 链）
+   - 依次询问 Modrinth → CurseForge。
+   - CurseForge：配置 CURSEFORGE_API_KEY 时走官方接口；未配置时优先走
+     MCIMirror，api.curse.tools 仅作查询兜底，无需填写 Key。
+     它通过 jar 元数据匹配项目：接受「modid」以及 CurseForge 常见的
+     「modid + fabric/forge/neoforge 等加载器后缀」slug，并忽略标题里的
+     括号限定（如 “FTB Library (Fabric)” 视为 “FTB Library”）；
+     MCIMirror 官方规则把 edge.forgecdn.net 替换为 mod.mcimirror.top，
+     文件路径与文件名保持接口原值，不使用 Modrinth 哈希冒充 CurseForge 指纹。
+   - Modrinth 流程：
+     a) 计算本地 jar 的 SHA-512，POST /v2/version_files 精确反查项目；
+     b) 未命中则 GET /v2/search，仅接受 slug 或标题与 modid/名称严格一致的
+        项目，避免同名误配；
+     c) GET /v2/project/{id}/version?loaders=[...]&game_versions=[...]；
+     d) 过滤出目标版本 + 目标加载器的文件，按“精确加载器标签优先、
+        发布时间倒序”挑最新版本的主文件。
+   - 结果优先级：Found（找到）> NotUpdated（项目在但没适配版本）
+     > NotListed（没有该模组的下载途径）。网络错误单独标记为临时失败。
+
+3. 版本与加载器列表
+   - MC 版本：GET https://api.modrinth.com/v2/tag/game_version，
+     只保留 version_type=release，按发布时间倒序；失败时用
+     https://meta.fabricmc.net/v2/versions/game 兜底。
+   - 加载器可用性：对该版本分别查询 Modrinth 搜索的 total_hits
+     （facets 含 versions:<mc> 与 categories:<loader>），Fabric 额外请求
+     https://meta.fabricmc.net/v2/versions/loader/<mc> 校验。
+   - 因此“26.4”等版本号、加载器组合均来自实时数据，不是硬编码。
+     截图/文档中的 26.4 只是示例，实际以启动时获取的列表为准。
+
+4. 并发、取消与重试
+   - 检测/下载均在工作线程池执行，UI 线程只接收进度消息。
+     Windows 使用 std::thread + mpsc 通道；Android 使用 ExecutorService +
+     Handler 回主线程。
+   - 所有任务持有取消令牌（AtomicBool）；取消后立即返回对应页面，
+     已完成的下载文件保留，重新开始会跳过同名同大小文件。
+   - 下载完成后用更新源提供的 SHA-512 校验；不一致则删除并报错。
+
+5. 隐藏临时目录
+   - 位置：Windows 为 exe 所在目录；Android 为 getCacheDir()。
+   - 命名：“.” + 100000~800000 随机数（如 .276000），冲突自动重抽；
+     Windows 额外用 attrib +h 设置隐藏属性。
+   - 结构：<临时目录>/mods/（适配后的 MOD）、<临时目录>/export.zip。
+   - 清理规则：
+     * 导出完成或点击“返回主界面” → 删除整个临时目录；
+     * 点击“返回上一层” → 保留，方便再换一种导出方式；
+     * 取消压缩 → 只删除半成品 zip；
+     * 每次启动扫描程序目录/cacheDir，清理匹配 .100000~.800000 的残留目录。
+
+6. 导出
+   - 导出 MOD：逐个复制临时目录中的 .jar 到用户选定目录；
+     同名策略默认“自动重命名”（name (1).jar），也可选跳过或覆盖，
+     不会静默覆盖已有文件。
+   - 导出 ZIP：先把 mods 目录压缩为临时 zip（Deflate），再让用户选择
+     保存位置写出。压缩与写出均在后台线程，界面实时显示百分比。
+   - ZIP 内为平铺的 MOD 文件，解压即可得到 jar。
+
+七、Windows 端源码结构与打包
+------------------------------------------------------------------------
+目录：windows/
+  Cargo.toml                 依赖与 release 配置（opt-level=z + LTO）
+  build.rs                   仅 Windows 目标：windres 嵌入图标与清单
+  assets/app.rc              IDI_ICON1 + 应用程序清单（PerMonitorV2 DPI）
+  assets/icon.ico            多尺寸图标（16/32/48/64/128/256）
+  assets/icon_256.rgba       窗口图标原始 RGBA（避免引入图像解码依赖）
+  assets/fonts/NotoSansSC-Regular.otf  内嵌中文字体（OFL）
+  src/main.rs                入口、窗口参数、图标
+  src/app.rs                 8 视图状态机、拖放、快捷键、导出交互
+  src/model.rs               数据模型（Loader/JarMeta/ModEntry/Target/...）
+  src/jar_meta.rs            jar 元数据解析 + SHA-512 + 单元测试
+  src/providers/mod.rs       Provider 抽象、HTTP 客户端、流式下载
+  src/providers/modrinth.rs  Modrinth API v2 实现
+  src/providers/curseforge.rs CurseForge 官方/免 Key 公共通道实现
+  src/catalog.rs             MC 版本 / 加载器可用性查询
+  src/jobs.rs                多线程检测、下载、ZIP、导出（含全流程联调测试）
+  src/tempdir.rs             隐藏临时目录与残留清理
+  src/fonts.rs               中文字体加载
+  src/ui.rs                  配色与通用控件
+
+打包步骤 A（Windows 本机）：
+  1) 安装 Rust：https://rustup.rs（stable，MSVC 工具链）
+  2) cd windows
+  3) cargo build --release
+  4) 产物：windows/target/release/mcje-mod-converter.exe
+     （build.rs 会用 windres/rc 嵌入 assets/icon.ico；若缺少 windres，
+      程序仍可运行，仅 exe 图标未嵌入，可用 Resource Hacker 手动替换）
+
+打包步骤 B（Linux 交叉编译出 Windows EXE）：
+  1) rustup target add x86_64-pc-windows-gnu
+  2) 安装 mingw-w64（Debian/Ubuntu：apt install mingw-w64）
+  3) bash windows/build-windows-cross.sh
+  4) 产物：windows/dist/MCJE-ModConverter.exe
+
+依赖版本：eframe/egui 0.29、reqwest 0.12（blocking + rustls）、
+zip 0.6、serde/serde_json、toml 0.8、rfd 0.14、sha2 0.10、rand 0.8。
+使用 rustls 而非 OpenSSL，交叉编译无需额外 C 库。
+
+八、Android 端源码结构与打包
+------------------------------------------------------------------------
+目录：android/
+  settings.gradle / build.gradle    AGP 8.7.3
+  gradle.properties                 useAndroidX 等
+  app/build.gradle                  compileSdk 34、minSdk 26、targetSdk 34
+  app/src/main/AndroidManifest.xml  INTERNET；分享/打开 .jar 的 intent-filter
+  app/src/main/java/com/mcje/converter/
+    MainActivity.java     单 Activity + 8 视图切换 + SAF + 返回键处理
+    Models.java           Loader/JarMeta/ModEntry/Target/DownloadPlan/...
+    JarMetaParser.java    jar 元数据解析 + SHA-512
+    Providers.java        Provider 抽象 + Modrinth + CurseForge 免 Key 实现
+    Catalog.java          MC 版本 / 加载器可用性
+    Http.java             OkHttp 封装与临时错误分类
+    Engine.java           检测/下载/压缩/导出线程池与回调
+    TempWorkspace.java    cacheDir 下的 .NNNNNN 临时目录与残留清理
+    Adapters.java         RecyclerView 适配器
+  app/src/main/res/layout/  8 个页面 + 行布局 + Spinner 布局
+  app/src/main/res/drawable/ 卡片/主按钮/次按钮/虚线框/提示条
+  app/src/main/res/mipmap-*/ 图标（含 anydpi-v26 自适应图标）
+
+打包步骤：
+  1) 安装 JDK 17 与 Android SDK（Build-Tools 34.0.0、Platform 34）。
+  2) 在 android/local.properties 写入：sdk.dir=/你的/Android/Sdk
+     （或设置环境变量 ANDROID_HOME）
+  3) cd android
+  4) gradle assembleDebug      → app/build/outputs/apk/debug/app-debug.apk
+     或 gradle assembleRelease → 未配置正式签名时使用 debug 签名，可直接安装
+  5) 或执行 bash android/build-apk.sh，输出 dist/MCJE-ModConverter.apk
+  6) 安装：adb install -r app-debug.apk，或在手机上允许安装未知来源后点开
+
+依赖：androidx.recyclerview 1.3.2、androidx.documentfile 1.0.1、
+OkHttp 4.12.0。语言级别 Java 17，minSdk 26（Android 8.0）。
+
+九、图标资源与再生成
+------------------------------------------------------------------------
+设计：深色圆角底 + 蓝色双向/循环箭头 + 中心红色“MOD”字样。
+源文件：icons/app-icon.svg（矢量）、icons/app-icon.png（1024 像素）。
+一键重新生成（需要 Python3 + Pillow）：
+    python3 tools/make_icons.py
+会同时刷新：
+    icons/app-icon.png、app-icon-512.png、app-icon.svg
+    windows/assets/icon.ico、icon.png、icon_256.rgba
+    android/.../mipmap-mdpi~xxxhdpi/ic_launcher.png、ic_launcher_round.png、
+    ic_launcher_foreground.png
+
+十、验收核对清单
+------------------------------------------------------------------------
+[1] 正常流程：导入多个 .jar → 选版本与加载器 → 检测 → 显示通过/失败原因
+    → 开始转版本 → 下载成功 → 导出 MOD 成功。
+    核对点：检测进度递增；失败项有具体原因；导出目录出现 .jar。
+[2] 错误模组删除：主界面点某项“×”可立即移除，计数同步更新。
+[3] 网络异常：检测或下载阶段断网 → 进入 2.5 → 返回/重试分别回到正确页面。
+    核对点：来源标记分别为“检测阶段”“转换/下载阶段”。
+[4] 取消功能：检测取消、下载取消、压缩取消均立即终止并回到对应页面
+    （分别回到 ①、③、⑤）。
+[5] 临时目录：下载前生成 .随机数 隐藏目录；返回主界面自动删除；
+    返回上一层保留；取消压缩只删 zip，不破坏 MOD。
+[6] 导出 ZIP：压缩到 100% → ⑦ 保存 zip → 解压得到全部 MOD。
+[7] 双端一致：Windows/Android 均为单窗口/单 Activity 切换视图，
+    除系统文件选择器外无独立业务窗口。
+
+本地自动化核对（开发者）：
+  cd windows
+  cargo test                      # 解析/临时目录/同名策略 7 项单元测试
+  MCJE_TEST_JAR=/path/a.jar MCJE_TEST_MC=26.1.2 \
+    cargo test live_full_pipeline -- --ignored --nocapture
+  # 实测 检测→下载(含 SHA512 校验)→ZIP→目录导出 全流程
+  MCJE_TEST_JAR=/path/a.jar cargo test live_detect_and_catalog \
+    -- --ignored --nocapture     # 实测 Modrinth 哈希反查与命中
+  cargo test live_curseforge_keyless -- --ignored --nocapture
+  # 实测 JEI 1.20.1 Forge：免 Key 搜索、筛选、真实 CDN 下载地址
+  # 也可加 MCJE_TEST_JAR=/path/jei.jar，用真实 jar 元数据回归
+
+十一、常见问题
+------------------------------------------------------------------------
+Q1 为什么提示“模组未更新”？
+   更新源里该项目没有目标版本/加载器的构建。可等作者更新，或手动下载。
+Q2 为什么提示“未检测到下载途径”？
+   该 jar 的哈希不在 Modrinth，且 modid/名称与项目 slug/标题不完全一致
+   （例如某些私有整合包模组、CurseForge 独占模组）。工具不会猜测下载源。
+Q3 CurseForge 独占模组能转吗？
+   可以。未配置 Key 时优先通过 MCIMirror 查询并下载；
+   配置 CURSEFORGE_API_KEY 后 Windows 端改用官方接口。
+   公共通道属于第三方服务，若临时不可用，会按临时网络错误处理并可重试。
+   项目匹配仍基于 slug/名称，仅在已知加载器后缀（fabric/forge/neoforge 等）
+   和标题括号限定上放宽，不做模糊搜索。
+Q4 目标选 Quilt 能装 Fabric 模组吗？
+   可以。Quilt 兼容 Fabric，工具会接受 fabric 标签文件，优先 quilt 专用构建。
+Q5 Forge 与 NeoForge 能互换吗？
+   不能。二者是不同项目，本工具严格按标签筛选。
+Q6 下载很慢或超时？
+   工具对断网/超时/429 定义为临时失败，可重试；下载有 10s 连接、25s 读取
+   超时，失败不会留下半截文件（.part 会清理）。
+Q7 临时目录在哪？
+   Windows：exe 同级目录下的 .NNNNNN（隐藏）；Android：应用缓存目录。
+   程序启动会自动清理历史残留，一般无需手动处理。
+Q8 同名文件会被覆盖吗？
+   默认不会。默认“自动重命名”，也可在完成页切换为“跳过同名”或“覆盖同名”。
+Q9 Windows 端窗口有滚动条？
+   内容较多时主区域可滚动，属正常现象；窗口默认 920x800，可自由缩放。
+Q10 版本列表为空？
+   检查网络；主界面会显示“重试获取版本”。启动时版本接口失败也会提示。
+
+十二、安全与合规说明
+------------------------------------------------------------------------
+* 元数据访问 Modrinth、Fabric Meta，以及 CurseForge 官方接口或其公共兼容
+  通道（MCIMirror 优先，api.curse.tools 仅作查询兜底）。文件路径与文件名
+  来自接口返回值；免 Key 时仅按 MCIMirror 官方规则替换 CDN 主机。
+* 更新源提供 SHA-512 时下载后强制校验；不执行、不修改 jar 内容。
+* CurseForge 免 Key 通道选择参考了 Lightning-Craft-Launcher 的实现思路，
+  本工具独立实现 Provider、严格项目匹配、加载器过滤与下载校验。
+* 不收集任何用户数据；All Rights 属于各模组作者，请遵守其许可协议。
+* Noto Sans SC 字体以 SIL Open Font License 随程序分发。
+* 安卓包为演示签名（debug keystore），正式分发请替换为自己的签名。
+
+附：本次交付实测记录（2026-12-17）
+------------------------------------------------------------------------
+输入：IMBlocker-7.3.4-neoforge-26.1+.jar（上传的 NeoForge 构建，7.3.4）
+目标：Minecraft 26.4 + Fabric
+界面流程（Windows 端同款 UI 逻辑）：
+  导入 → 开始检测 → 结果页“通过 1 个 / 失败 0 个”
+  → 开始转版本 → 完成页“成功！已将 1 个mod转为 Fabric-26.4 版本”
+输出：IMBlocker-7.3.4-fabric-26.1+.jar（204,747 字节，已复制到
+      dist/测试输出/，可自行解压核对）
+核对点：
+  * 含 fabric.mod.json，id=imblocker，version=7.3.4
+  * depends: fabricloader=*、minecraft>=26.1、fabric-api=*
+  * 不含 META-INF/neoforge.mods.toml（已由 NeoForge 构建换成 Fabric 构建）
+  * ZIP 导出 result.zip 共 1 个条目，CRC 校验通过
+说明：更新源中该文件由作者命名为 “26.1+”，但 Modrinth 版本记录里
+      game_versions 含 26.4，工具按该记录判定为 26.4 适配版本。
+
+========================================================================
+说明书结束
+========================================================================

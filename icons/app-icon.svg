@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#202836"/>
+      <stop offset="1" stop-color="#12161e"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="115" fill="url(#bg)"/>
+  <g fill="none" stroke="#4f8cff" stroke-width="28" stroke-linecap="round">
+    <path d="M 105 300 A 160 160 0 0 0 190 405"/>
+    <path d="M 407 212 A 160 160 0 0 0 322 107" stroke="#78aeff"/>
+  </g>
+  <g fill="#4f8cff">
+    <polygon points="196,406 178,360 226,376"/>
+  </g>
+  <g fill="#78aeff">
+    <polygon points="316,106 334,152 286,136"/>
+  </g>
+  <text x="256" y="292" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif"
+        font-size="118" font-weight="bold" fill="#e23b34">MOD</text>
+</svg>

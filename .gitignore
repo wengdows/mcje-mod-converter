@@ -1,0 +1,20 @@
+# Rust
+windows/target/
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# Build outputs
+dist/
+*.part
+*.apk
+*.exe
+
+# OS / editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="28dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="🗜"
+        android:textSize="48sp" />
+
+    <TextView
+        android:id="@+id/zipPercent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="正在压缩至ZIP 0%"
+        android:textColor="@color/text"
+        android:textSize="21sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="完成后即可导出为ZIP"
+        android:textColor="@color/muted"
+        android:textSize="12sp" />
+
+    <ProgressBar
+        android:id="@+id/zipBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="8dp"
+        android:layout_marginTop="24dp"
+        android:max="100" />
+
+    <Button
+        android:id="@+id/cancelZip"
+        style="@style/ButtonSecondary"
+        android:layout_width="150dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="26dp"
+        android:text="取消" />
+</LinearLayout>
